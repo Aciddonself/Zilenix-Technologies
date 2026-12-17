@@ -768,6 +768,10 @@ function Admin() {
   const { demoMode } = useSite();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isRecovery, setIsRecovery] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery');
+  const [recovering, setRecovering] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
   const [activeTable, setActiveTable] = useState<CmsTable>('services');
@@ -781,10 +785,16 @@ function Admin() {
   useEffect(() => {
     if (!supabase) return undefined;
     let active = true;
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') setIsRecovery(true);
+      setSession(nextSession);
+      setAuthReady(true);
+    });
     void supabase.auth.getSession().then(({ data, error: authError }) => {
       if (!active) return;
       if (authError) setNotice('Unable to check your sign-in status.');
-      setSession(data.session);
+      setSession((current) => current || data.session);
       setAuthReady(true);
     }).catch((cause: unknown) => {
       if (!active) return;
@@ -792,7 +802,7 @@ function Admin() {
       setNotice('Unable to check your sign-in status.');
       setAuthReady(true);
     });
-    return () => { active = false; };
+    return () => { active = false; authListener.subscription.unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -922,6 +932,43 @@ function Admin() {
     }
   };
 
+  const sendPasswordRecovery = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !email.trim()) {
+      setNotice('Enter your admin email first, then request a password reset.');
+      return;
+    }
+    setRecovering(true);
+    const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/admin`,
+    });
+    setRecovering(false);
+    setNotice(recoveryError ? recoveryError.message : 'Password reset email sent. Open its link in this browser to choose a new password.');
+  };
+
+  const saveNewPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+    if (newPassword.length < 8) {
+      setNotice('Choose a password with at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setNotice('The passwords do not match.');
+      return;
+    }
+    const { error: passwordError } = await supabase.auth.updateUser({ password: newPassword });
+    if (passwordError) {
+      setNotice(passwordError.message);
+      return;
+    }
+    setPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setIsRecovery(false);
+    setNotice('Password updated. Save your new password somewhere secure.');
+  };
+
   if (!supabase || demoMode) {
     return (
       <main className="admin admin-preview">
@@ -937,6 +984,24 @@ function Admin() {
   }
   if (!authReady) return <PageState loading error="" retry={() => undefined} />;
 
+  if (isRecovery && session) {
+    return (
+      <main className="admin-login">
+        <div className="glass-card">
+          <p className="eyebrow">ZILENIX TECHNOLOGIES ADMIN</p>
+          <h1>Set a new password.</h1>
+          <p>Choose a password you have not used elsewhere.</p>
+          <form onSubmit={(event) => void saveNewPassword(event)}>
+            <label>New password<input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} type="password" autoComplete="new-password" minLength={8} required /></label>
+            <label>Confirm new password<input value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} type="password" autoComplete="new-password" minLength={8} required /></label>
+            <button className="btn primary">Save new password</button>
+            {notice && <p role="status">{notice}</p>}
+          </form>
+        </div>
+      </main>
+    );
+  }
+
   if (!session) {
     return (
       <main className="admin-login">
@@ -948,6 +1013,9 @@ function Admin() {
             <label>Password<input value={password} onChange={(event) => setPassword(event.target.value)} type="password" autoComplete="current-password" required /></label>
             <button className="btn primary">Sign in</button>
             {notice && <p role="alert">{notice}</p>}
+          </form>
+          <form onSubmit={(event) => void sendPasswordRecovery(event)}>
+            <button className="text-link" type="submit" disabled={recovering}>{recovering ? 'Sending reset email…' : 'Forgot password?'}</button>
           </form>
         </div>
       </main>
