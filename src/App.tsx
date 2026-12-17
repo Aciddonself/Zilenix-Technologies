@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import { BrowserRouter, Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -90,6 +90,19 @@ const cmsCollections: { table: CmsTable; label: string; fields: { key: string; l
 ];
 
 const icons = [Globe2, Layers3, Code2, ShieldCheck];
+const serviceImages = [
+  'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=900&q=80',
+  'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=900&q=80',
+];
+const industryImages = [serviceImages[0], serviceImages[1], serviceImages[3], serviceImages[2]];
+const serviceDescriptions = [
+  'High-trust company sites and online stores with clear paths to enquiries and purchases.',
+  'Purpose-built tools for customers, staff, and field teams, shaped around real workflows.',
+  'Connected portals, automation, and internal tools that reduce repetitive admin.',
+  'A practical plan for choosing the right platform, scope, and next step.',
+];
 const nav = [
   ['Services', '/services'],
   ['Industries', '/industries'],
@@ -102,10 +115,10 @@ const siteContext = createContext<SiteState | null>(null);
 
 const demoData: SiteData = {
   services: [
-    { id: 1, title: 'Websites & e-commerce', promise: 'Clear, responsive experiences for your customers.' },
-    { id: 2, title: 'Web & mobile apps', promise: 'Useful digital products built around real workflows.' },
-    { id: 3, title: 'Business systems', promise: 'Connected tools that help teams work more smoothly.' },
-    { id: 4, title: 'Digital strategy', promise: 'A practical roadmap for your next stage of growth.' },
+    { id: 1, title: 'Websites & e-commerce', promise: 'Clear, responsive storefronts that make it easier for customers to discover, trust, and buy from your business.' },
+    { id: 2, title: 'Web & mobile apps', promise: 'Useful digital products shaped around how your customers and team actually work.' },
+    { id: 3, title: 'Business systems', promise: 'Connected portals, workflows, and internal tools that reduce repetitive admin.' },
+    { id: 4, title: 'Digital strategy', promise: 'A practical plan for choosing the right platform, scope, and next step.' },
   ],
   industries: [
     { id: 1, name: 'Retail & commerce', description: 'Digital storefronts and tools for modern commerce.' },
@@ -120,11 +133,7 @@ const demoData: SiteData = {
   ],
   counters: [],
   testimonials: [],
-  projects: [
-    { id: 101, title: 'Sample commerce concept', category: 'E-commerce', description: 'A sample project card for previewing the portfolio layout.', tech: 'Web design · Commerce' },
-    { id: 102, title: 'Sample service portal', category: 'Web application', description: 'A sample project card for previewing project details and filters.', tech: 'Web app · Workflow' },
-    { id: 103, title: 'Sample organization site', category: 'Website', description: 'A sample project card for previewing responsive case studies.', tech: 'Website · Content' },
-  ],
+  projects: [],
   knowledge: [],
 };
 
@@ -268,25 +277,10 @@ function Hero() {
           <p>One thoughtful team, from first conversation to launch and beyond.</p>
         </div>
       </div>
-      <div className="hero-visual" aria-hidden="true">
-        <div className="visual-orbit orbit-one" aria-hidden="true" />
-        <div className="visual-orbit orbit-two" aria-hidden="true" />
-        <div className="build-window">
-          <div className="window-topbar">
-            <div className="window-dots" aria-hidden="true"><i /><i /><i /></div>
-            <span>zilenix / project-studio</span>
-            <span className="window-status"><i /> In progress</span>
-          </div>
-          <div className="window-body">
-            <div className="window-sidebar" aria-hidden="true"><b>Z</b><i /><i /><i /><i /></div>
-            <div className="project-board">
-              <div className="board-heading"><span>MONDAY, 24 NOVEMBER</span><b>Good morning, team <span>✳</span></b><small>A clear plan makes good work possible.</small></div>
-              <div className="board-card board-main"><div className="board-main-copy"><small>YOUR NEXT BIG THING</small><b>Made for the way<br />you work.</b><span>Thoughtful tools. Real momentum.</span><i>Explore the platform <ArrowRight aria-hidden="true" /></i></div><div className="board-art" aria-hidden="true"><span /><span /><span /></div></div>
-              <div className="board-row"><div className="board-card board-step"><small>01 / DISCOVER</small><b>Start with people</b><span>Understand the need.</span></div><div className="board-card board-step"><small>02 / BUILD</small><b>Make it real</b><span>Craft with intention.</span></div></div>
-              <div className="board-footer"><span><i /> A small team, working closely</span><b>01 — 02</b></div>
-            </div>
-          </div>
-        </div>
+      <div className="hero-visual">
+        <img className="hero-photo" src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1500&q=85" alt="A small team sharing ideas around a laptop" fetchPriority="high" />
+        <div className="hero-photo-shade" />
+        <div className="hero-image-caption"><span className="caption-mark">Z</span><span><b>Thoughtful work. Built together.</b><small>Kampala, Uganda · Working across East Africa</small></span></div>
         <div className="visual-note"><span className="note-icon"><Code2 aria-hidden="true" /></span><span><b>Design meets engineering</b><small>From the first sketch to the final detail.</small></span></div>
       </div>
     </section>
@@ -332,16 +326,17 @@ function Home() {
           </div>
         </Section>
       )}
-      <Section kicker="WHAT WE BUILD" title="Everything your business needs to win online. Under one roof.">
+      <Section kicker="WHAT WE BUILD" title="Useful digital tools, built around your business.">
         {data.services.length ? (
           <div className="grid cards">
             {data.services.map((service, index) => {
               const Icon = icons[index % icons.length];
               return (
                 <Link to="/services" className="service glass-card" key={service.id}>
+                  <img className="service-photo" src={serviceImages[index % serviceImages.length]} alt="" loading="lazy" />
                   <Icon aria-hidden="true" />
                   <h3>{service.title}</h3>
-                  <p>{service.promise || service.description}</p>
+                  <p>{service.description || [service.promise, serviceDescriptions[index % serviceDescriptions.length]].filter(Boolean).join(' ')}</p>
                   <span>Learn more <ArrowRight aria-hidden="true" /></span>
                 </Link>
               );
@@ -349,11 +344,12 @@ function Home() {
           </div>
         ) : <p className="empty-state">Services will appear here when they are published.</p>}
       </Section>
-      <Section kicker="INDUSTRIES" title="Built for the way your industry really works.">
+      <Section kicker="INDUSTRIES" title="Digital experiences shaped around the people you serve.">
         {data.industries.length ? (
           <div className="industry-grid">
             {data.industries.map((industry) => (
               <article key={industry.id} className="industry">
+                <img className="industry-photo" src={industryImages[data.industries.indexOf(industry) % industryImages.length]} alt="" loading="lazy" />
                 <h3>{industry.name}</h3><p>{industry.description}</p>
               </article>
             ))}
@@ -406,10 +402,10 @@ function Home() {
 
 function ProjectsPreview({ projects }: { projects: Item[] }) {
   return (
-    <Section kicker="SELECTED WORK" title="Real businesses. Real systems. Built here.">
+    <Section kicker="SELECTED WORK" title="A growing portfolio of practical digital work.">
       {projects.length ? (
         <div className="project-list">{projects.slice(0, 3).map((project) => <ProjectCard key={project.id} project={project} />)}</div>
-      ) : <p className="empty-state">Projects will appear here when they are published.</p>}
+      ) : <div className="empty-state portfolio-empty"><p>We’re preparing project stories that show the challenge, the decisions, and what was delivered. Until then, tell us what your team is working on.</p><Link className="text-link" to="/contact">Discuss a project <ArrowRight /></Link></div>}
       <Link className="text-link" to="/projects">Explore all projects <ArrowRight /></Link>
     </Section>
   );
@@ -476,15 +472,16 @@ function Collection({ type }: { type: 'services' | 'industries' }) {
   return (
     <main className="page" id="main-content">
       <p className="eyebrow">ZILENIX {type.toUpperCase()}</p>
-      <h1>{type === 'services' ? 'Technology that clears the path to growth.' : 'Digital solutions shaped around your world.'}</h1>
+      <h1>{type === 'services' ? 'Digital products and systems that solve real business needs.' : 'Digital solutions shaped around the people you serve.'}</h1>
       {rows.length ? (
         <div className="grid cards">
           {rows.map((row, index) => {
             const Icon = icons[index % icons.length];
             return (
               <article className="glass-card service" key={row.id}>
+                <img className="service-photo" src={serviceImages[index % serviceImages.length]} alt="" loading="lazy" />
                 <Icon aria-hidden="true" /><h3>{row.title || row.name}</h3>
-                <p>{row.description || row.promise}</p>
+                <p>{row.description || [row.promise, serviceDescriptions[index % serviceDescriptions.length]].filter(Boolean).join(' ')}</p>
                 <Link className="text-link" to="/contact">Start a conversation <ArrowRight /></Link>
               </article>
             );
@@ -522,7 +519,7 @@ function Projects() {
       )}
       {projects.length ? (
         <div className="project-list">{projects.map((project) => <ProjectCard key={project.id} project={project} />)}</div>
-      ) : <p className="empty-state">No projects are published yet.</p>}
+      ) : <div className="empty-state portfolio-empty"><p>Our case studies are being prepared. Share what you’re trying to improve and we’ll help you map a practical first step.</p><Link className="text-link" to="/contact">Start a conversation <ArrowRight /></Link></div>}
     </main>
   );
 }
@@ -773,6 +770,7 @@ function Admin() {
   const [isRecovery, setIsRecovery] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery');
   const [recovering, setRecovering] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [adminAccess, setAdminAccess] = useState<'checking' | 'allowed' | 'denied'>(supabase ? 'checking' : 'denied');
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
   const [activeTable, setActiveTable] = useState<CmsTable>('services');
   const [entries, setEntries] = useState<CmsEntry[]>([]);
@@ -806,7 +804,23 @@ function Admin() {
   }, []);
 
   useEffect(() => {
-    if (!session) return undefined;
+    if (!session) {
+      setAdminAccess('denied');
+      return undefined;
+    }
+    let active = true;
+    setAdminAccess('checking');
+    void fetch('/api/admin-session', { headers: { Authorization: `Bearer ${session.access_token}` } })
+      .then((response) => {
+        if (!response.ok) throw new Error('This account is not approved for CMS access.');
+        if (active) setAdminAccess('allowed');
+      })
+      .catch(() => { if (active) setAdminAccess('denied'); });
+    return () => { active = false; };
+  }, [session]);
+
+  useEffect(() => {
+    if (!session || adminAccess !== 'allowed') return undefined;
     let active = true;
     const loadContacts = async () => {
       try {
@@ -824,10 +838,10 @@ function Admin() {
     };
     void loadContacts();
     return () => { active = false; };
-  }, [session]);
+  }, [session, adminAccess]);
 
   const loadEntries = useCallback(async () => {
-    if (!session) return;
+    if (!session || adminAccess !== 'allowed') return;
     try {
       const response = await fetch(`/api/admin-content?table=${activeTable}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
       if (!response.ok) throw new Error('Content could not be loaded. Check that the database migration has been applied.');
@@ -838,7 +852,7 @@ function Admin() {
       console.error('Unable to load CMS entries.', cause);
       setNotice(cause instanceof Error ? cause.message : 'Content could not be loaded.');
     }
-  }, [activeTable, session]);
+  }, [activeTable, adminAccess, session]);
 
   useEffect(() => { void Promise.resolve().then(loadEntries); }, [loadEntries]);
 
@@ -971,20 +985,14 @@ function Admin() {
 
   if (!supabase || demoMode) {
     return (
-      <main className="admin admin-preview">
-        <div className="admin-top"><div><p className="eyebrow">ZILENIX TECHNOLOGIES ADMIN · PREVIEW</p><h1>Content dashboard</h1><p>Preview only. Connect Supabase and deploy the API to edit live content.</p></div><Link className="btn glass" to="/">Return to site <ArrowRight /></Link></div>
-        <div className="admin-stats"><div><b>7</b><span>Content collections</span></div><div><b>Protected</b><span>Sign-in required to edit</span></div></div>
-        <div className="cms-tabs">{cmsCollections.map((collection) => <button key={collection.table} className={activeTable === collection.table ? 'selected' : ''} onClick={() => { setActiveTable(collection.table); resetEntryForm(); }}>{collection.label}</button>)}</div>
-        <p className="admin-preview-note">This local preview shows the CMS controls. Content changes are disabled until the production database is connected.</p>
-        <section className="cms-editor glass-card"><div><p className="eyebrow">CMS EDITOR</p><h2>New {activeCollection.label.toLowerCase()} entry</h2><p>Sign in to unlock these fields.</p></div><form>{activeCollection.fields.map((field) => <label key={field.key}>{field.label}{field.type === 'textarea' ? <textarea disabled value="" readOnly /> : <input disabled type={field.type || 'text'} value="" readOnly />}</label>)}<div className="cms-actions"><button className="btn primary" disabled>Add entry</button></div></form></section>
-        <div className="table-wrap glass-card"><table><thead><tr><th>Content</th><th>Visibility</th></tr></thead><tbody>{(activeTable === 'services' ? demoData.services : activeTable === 'industries' ? demoData.industries : activeTable === 'faqs' ? demoData.faqs : activeTable === 'projects' ? demoData.projects : []).map((entry) => <tr key={entry.id}><td>{entry.title || entry.name || entry.question}</td><td>Preview</td></tr>)}</tbody></table></div>
-        <Link className="btn glass" to="/">Return to the site</Link>
+      <main className="admin-login">
+        <div className="glass-card"><p className="eyebrow">PRIVATE CONTENT MANAGEMENT</p><h1>Dashboard unavailable.</h1><p>Admin access is disabled until Supabase is configured for this deployment.</p><Link className="btn primary" to="/">Return to the public site <ArrowRight /></Link></div>
       </main>
     );
   }
   if (!authReady) return <PageState loading error="" retry={() => undefined} />;
 
-  if (isRecovery && session) {
+  if (isRecovery && session && adminAccess === 'allowed') {
     return (
       <main className="admin-login">
         <div className="glass-card">
@@ -1020,6 +1028,11 @@ function Admin() {
         </div>
       </main>
     );
+  }
+
+  if (adminAccess === 'checking') return <PageState loading error="" retry={() => undefined} />;
+  if (adminAccess === 'denied') {
+    return <main className="admin-login"><div className="glass-card"><p className="eyebrow">PRIVATE CONTENT MANAGEMENT</p><h1>Access denied.</h1><p>This account is not on the CMS administrator list.</p><button className="btn primary" onClick={() => void supabase?.auth.signOut()}>Sign out</button></div></main>;
   }
 
   const signOut = async () => {
@@ -1082,6 +1095,41 @@ function Admin() {
   );
 }
 
+const seoPages: Record<string, { title: string; description: string }> = {
+  '/': { title: 'ZILENIX Technologies | Web, Apps & Business Systems in Kampala', description: 'ZILENIX Technologies designs and builds websites, e-commerce, web and mobile apps, and business systems for teams in Kampala, East Africa, and beyond.' },
+  '/services': { title: 'Digital Services | ZILENIX Technologies', description: 'Explore website and e-commerce development, web and mobile apps, business systems, and digital strategy from ZILENIX Technologies.' },
+  '/industries': { title: 'Industries We Support | ZILENIX Technologies', description: 'Digital experiences for retail, professional services, education, and community organizations in East Africa and beyond.' },
+  '/projects': { title: 'Digital Work & Case Studies | ZILENIX Technologies', description: 'See how ZILENIX Technologies approaches practical websites, applications, and business systems for teams in Kampala and beyond.' },
+  '/about': { title: 'About ZILENIX Technologies | Kampala Digital Product Team', description: 'Meet ZILENIX Technologies, a Kampala based team building practical websites, applications, and business systems.' },
+  '/contact': { title: 'Start a Project | Contact ZILENIX Technologies', description: 'Tell ZILENIX Technologies about your goals and get a practical first step for your website, application, or business system.' },
+};
+
+function RouteMetadata() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const adminPath = pathname === '/admin' || pathname.startsWith('/admin/');
+    const page = seoPages[pathname] || { title: 'Page not found | ZILENIX Technologies', description: 'This page is not available on the ZILENIX Technologies website.' };
+    document.title = adminPath ? 'Private CMS | ZILENIX Technologies' : page.title;
+    const upsert = (selector: string, attributes: Record<string, string>, content?: string) => {
+      let element = document.head.querySelector(selector) as HTMLMetaElement | HTMLLinkElement | null;
+      if (!element) {
+        element = document.createElement(selector.startsWith('link') ? 'link' : 'meta');
+        document.head.appendChild(element);
+      }
+      Object.entries(attributes).forEach(([key, value]) => element!.setAttribute(key, value));
+      if (content && element instanceof HTMLMetaElement) element.content = content;
+    };
+    upsert('meta[name="description"]', { name: 'description' }, adminPath ? 'Private content management.' : page.description);
+    upsert('meta[name="robots"]', { name: 'robots' }, adminPath || !seoPages[pathname] ? 'noindex, nofollow' : 'index, follow');
+    upsert('meta[property="og:title"]', { property: 'og:title' }, page.title);
+    upsert('meta[property="og:description"]', { property: 'og:description' }, page.description);
+    upsert('meta[property="og:url"]', { property: 'og:url' }, `https://zilenix.online${pathname}`);
+    const canonical = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (canonical) canonical.href = `https://zilenix.online${pathname}`;
+  }, [pathname]);
+  return null;
+}
+
 function Footer() {
   const hasContactDetails = Object.values(contactDetails).some(Boolean);
   return (
@@ -1118,6 +1166,7 @@ function NotFound({ title = 'Page not found' }: { title?: string }) {
 function App() {
   return (
     <BrowserRouter>
+      <RouteMetadata />
       <SiteProvider>
         <Routes>
           <Route path="/admin" element={<Admin />} />

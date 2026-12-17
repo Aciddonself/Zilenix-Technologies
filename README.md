@@ -8,14 +8,15 @@ To run the real API locally, configure the environment below and use Vercel's de
 ## Environment
 - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` — browser-side Supabase authentication.
 - `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` — server-side API functions.
+- `ADMIN_EMAILS` — comma-separated Supabase account emails allowed to use the CMS. Set this only as a server-side Vercel environment variable; never prefix it with `VITE_`.
 
 Do not commit local environment files or secrets.
 
 ## Launch details
-Public phone, WhatsApp, email, and address values are intentionally blank until confirmed. Add approved public details to `contactDetails` in `src/App.tsx`; unset details are omitted rather than shown as placeholders. Update `public/sitemap.xml` with the production domain before launch.
+Public phone, WhatsApp, email, and address values are intentionally blank until confirmed. Add approved public details to `contactDetails` in `src/App.tsx`; unset details are omitted rather than shown as placeholders. The sitemap and SEO canonical URLs use `https://zilenix.online`.
 
 ## Updating content
-Sign into `/admin` using a Supabase email/password account when running against a configured backend. Enquiries are visible in the dashboard. The API exposes editable resources for services, industries, FAQs, counters, testimonials, projects, and the ZILENIX knowledge base through `/api/admin-content?table=...`; connect the same authenticated pattern to additional CMS forms as the admin team expands.
+Sign into `/admin` using a Supabase email/password account whose email is listed in `ADMIN_EMAILS`. The route is omitted from public navigation and search indexing; the admin APIs verify the allowlist on the server before returning or changing private CMS data. Enquiries are visible in the dashboard. Editable resources include services, industries, FAQs, counters, testimonials, projects, and the ZILENIX knowledge base through `/api/admin-content?table=...`.
 
 ### Database setup
 The initial schema and starter service, industry, FAQ, and assistant knowledge content are in `supabase/migrations/20261126120000_initial_zilenix_schema.sql`. Apply this migration to the connected Supabase project before expecting production content, enquiries, project management, or admin data to work. It creates missing tables without replacing existing records and enables row-level security; the server API uses the Supabase secret key for database access.

@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
-Sitemap: /sitemap.xml
+Disallow: /admin
+Sitemap: https://zilenix.online/sitemap.xml
