@@ -77,6 +77,18 @@ type Enquiry = {
   honeypot: string;
 };
 
+type CmsTable = 'services' | 'industries' | 'projects' | 'faqs' | 'counters' | 'testimonials' | 'knowledge_base';
+type CmsEntry = Record<string, unknown> & { id?: number };
+const cmsCollections: { table: CmsTable; label: string; fields: { key: string; label: string; type?: string }[]; defaults: Record<string, string> }[] = [
+  { table: 'services', label: 'Services', fields: [{ key: 'title', label: 'Title' }, { key: 'promise', label: 'Short promise' }, { key: 'description', label: 'Description', type: 'textarea' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { title: '', promise: '', description: '', sort_order: '0' } },
+  { table: 'industries', label: 'Industries', fields: [{ key: 'name', label: 'Name' }, { key: 'description', label: 'Description', type: 'textarea' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { name: '', description: '', sort_order: '0' } },
+  { table: 'projects', label: 'Projects', fields: [{ key: 'title', label: 'Title' }, { key: 'category', label: 'Category' }, { key: 'tech', label: 'Tools / technologies' }, { key: 'description', label: 'Description', type: 'textarea' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { title: '', category: '', tech: '', description: '', sort_order: '0' } },
+  { table: 'faqs', label: 'FAQs', fields: [{ key: 'question', label: 'Question' }, { key: 'answer', label: 'Answer', type: 'textarea' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { question: '', answer: '', sort_order: '0' } },
+  { table: 'counters', label: 'Counters', fields: [{ key: 'label', label: 'Label' }, { key: 'value', label: 'Value', type: 'number' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { label: '', value: '0', sort_order: '0' } },
+  { table: 'testimonials', label: 'Testimonials', fields: [{ key: 'name', label: 'Name' }, { key: 'role', label: 'Role' }, { key: 'company', label: 'Company' }, { key: 'quote', label: 'Quote', type: 'textarea' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { name: '', role: '', company: '', quote: '', sort_order: '0' } },
+  { table: 'knowledge_base', label: 'ZILENIX answers', fields: [{ key: 'question', label: 'Question' }, { key: 'answer', label: 'Answer', type: 'textarea' }, { key: 'keywords', label: 'Keywords (comma separated)' }, { key: 'sort_order', label: 'Order', type: 'number' }], defaults: { question: '', answer: '', keywords: '', sort_order: '0' } },
+];
+
 const icons = [Globe2, Layers3, Code2, ShieldCheck];
 const nav = [
   ['Services', '/services'],
@@ -84,7 +96,6 @@ const nav = [
   ['Projects', '/projects'],
   ['About', '/about'],
   ['Contact', '/contact'],
-  ['Admin', '/admin'],
 ];
 const contactDetails = { phone: '', whatsapp: '', email: '', address: '' };
 const siteContext = createContext<SiteState | null>(null);
@@ -759,8 +770,13 @@ function Admin() {
   const [password, setPassword] = useState('');
   const [session, setSession] = useState<Session | null>(null);
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
+  const [activeTable, setActiveTable] = useState<CmsTable>('services');
+  const [entries, setEntries] = useState<CmsEntry[]>([]);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [formValues, setFormValues] = useState<Record<string, string>>({ ...cmsCollections[0].defaults });
   const [notice, setNotice] = useState('');
   const [authReady, setAuthReady] = useState(!supabase);
+  const activeCollection = cmsCollections.find((collection) => collection.table === activeTable)!;
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -800,6 +816,98 @@ function Admin() {
     return () => { active = false; };
   }, [session]);
 
+  const loadEntries = useCallback(async () => {
+    if (!session) return;
+    try {
+      const response = await fetch(`/api/admin-content?table=${activeTable}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (!response.ok) throw new Error('Content could not be loaded. Check that the database migration has been applied.');
+      const result: unknown = await response.json();
+      if (!Array.isArray(result)) throw new Error('The content service returned an unexpected response.');
+      setEntries(result as CmsEntry[]);
+    } catch (cause) {
+      console.error('Unable to load CMS entries.', cause);
+      setNotice(cause instanceof Error ? cause.message : 'Content could not be loaded.');
+    }
+  }, [activeTable, session]);
+
+  useEffect(() => { void Promise.resolve().then(loadEntries); }, [loadEntries]);
+
+  const resetEntryForm = () => {
+    setEditingId(null);
+    setFormValues({ ...activeCollection.defaults });
+  };
+
+  const editEntry = (entry: CmsEntry) => {
+    setEditingId(Number(entry.id));
+    const values = { ...activeCollection.defaults };
+    for (const field of activeCollection.fields) {
+      const value = entry[field.key];
+      values[field.key] = Array.isArray(value) ? value.join(', ') : String(value ?? '');
+    }
+    setFormValues(values);
+  };
+
+  const saveEntry = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!session) return;
+    const payload: Record<string, unknown> = {};
+    for (const field of activeCollection.fields) {
+      const value = formValues[field.key] ?? '';
+      if (field.key === 'sort_order' || field.key === 'value') payload[field.key] = Number(value) || 0;
+      else if (field.key === 'keywords') payload[field.key] = value.split(',').map((word) => word.trim()).filter(Boolean);
+      else payload[field.key] = value.trim();
+    }
+    const existing = entries.find((entry) => entry.id === editingId);
+    payload.visible = existing?.visible !== false;
+    if (activeTable === 'projects') payload.status = existing?.status || 'Published';
+    try {
+      const response = await fetch(`/api/admin-content?table=${activeTable}`, {
+        method: editingId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload),
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || 'This content could not be saved.');
+      }
+      setNotice(`${activeCollection.label} ${editingId ? 'updated' : 'added'}.`);
+      resetEntryForm();
+      await loadEntries();
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : 'This content could not be saved.');
+    }
+  };
+
+  const deleteEntry = async (id: number) => {
+    if (!session) return;
+    try {
+      const response = await fetch(`/api/admin-content?table=${activeTable}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ id }),
+      });
+      if (!response.ok) throw new Error('This content could not be deleted.');
+      setNotice(`${activeCollection.label} entry deleted.`);
+      if (editingId === id) resetEntryForm();
+      await loadEntries();
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : 'This content could not be deleted.');
+    }
+  };
+
+  const toggleVisibility = async (entry: CmsEntry) => {
+    if (!session || !entry.id) return;
+    try {
+      const response = await fetch(`/api/admin-content?table=${activeTable}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ id: entry.id, visible: entry.visible === false }),
+      });
+      if (!response.ok) throw new Error('The visibility setting could not be updated.');
+      await loadEntries();
+      setNotice(`${activeCollection.label} visibility updated.`);
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : 'The visibility setting could not be updated.');
+    }
+  };
+
   const login = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase) {
@@ -816,13 +924,14 @@ function Admin() {
 
   if (!supabase || demoMode) {
     return (
-      <main className="admin-login">
-        <div className="glass-card">
-          <p className="eyebrow">ZILENIX TECHNOLOGIES ADMIN</p>
-          <h1>Admin sign-in unavailable</h1>
-          <p>The admin dashboard needs Supabase credentials and an API-capable server. The local preview does not authenticate or store data.</p>
-          <Link className="btn glass" to="/">Return to the site <ArrowRight /></Link>
-        </div>
+      <main className="admin admin-preview">
+        <div className="admin-top"><div><p className="eyebrow">ZILENIX TECHNOLOGIES ADMIN · PREVIEW</p><h1>Content dashboard</h1><p>Preview only. Connect Supabase and deploy the API to edit live content.</p></div><Link className="btn glass" to="/">Return to site <ArrowRight /></Link></div>
+        <div className="admin-stats"><div><b>7</b><span>Content collections</span></div><div><b>Protected</b><span>Sign-in required to edit</span></div></div>
+        <div className="cms-tabs">{cmsCollections.map((collection) => <button key={collection.table} className={activeTable === collection.table ? 'selected' : ''} onClick={() => { setActiveTable(collection.table); resetEntryForm(); }}>{collection.label}</button>)}</div>
+        <p className="admin-preview-note">This local preview shows the CMS controls. Content changes are disabled until the production database is connected.</p>
+        <section className="cms-editor glass-card"><div><p className="eyebrow">CMS EDITOR</p><h2>New {activeCollection.label.toLowerCase()} entry</h2><p>Sign in to unlock these fields.</p></div><form>{activeCollection.fields.map((field) => <label key={field.key}>{field.label}{field.type === 'textarea' ? <textarea disabled value="" readOnly /> : <input disabled type={field.type || 'text'} value="" readOnly />}</label>)}<div className="cms-actions"><button className="btn primary" disabled>Add entry</button></div></form></section>
+        <div className="table-wrap glass-card"><table><thead><tr><th>Content</th><th>Visibility</th></tr></thead><tbody>{(activeTable === 'services' ? demoData.services : activeTable === 'industries' ? demoData.industries : activeTable === 'faqs' ? demoData.faqs : activeTable === 'projects' ? demoData.projects : []).map((entry) => <tr key={entry.id}><td>{entry.title || entry.name || entry.question}</td><td>Preview</td></tr>)}</tbody></table></div>
+        <Link className="btn glass" to="/">Return to the site</Link>
       </main>
     );
   }
@@ -872,14 +981,19 @@ function Admin() {
   return (
     <main className="admin">
       <div className="admin-top">
-        <div><p className="eyebrow">ADMIN DASHBOARD</p><h1>Enquiries</h1><Link className="text-link" to="/">← Back to website</Link></div>
+        <div><p className="eyebrow">ZILENIX TECHNOLOGIES ADMIN</p><h1>Content dashboard</h1><Link className="text-link" to="/">← Back to website</Link></div>
         <button className="btn glass" onClick={() => void signOut()}><LogOut /> Sign out</button>
       </div>
       {notice && <p role="alert">{notice}</p>}
       <div className="admin-stats">
         <div><b>{contacts.length}</b><span>Total enquiries</span></div>
-        <div><b>{newEnquiries}</b><span>New</span></div>
+        <div><b>{newEnquiries}</b><span>New enquiries</span></div>
+        <div><b>{entries.length}</b><span>{activeCollection.label}</span></div>
       </div>
+      <div className="cms-tabs" role="tablist" aria-label="Content collections">{cmsCollections.map((collection) => <button role="tab" aria-selected={activeTable === collection.table} key={collection.table} className={activeTable === collection.table ? 'selected' : ''} onClick={() => { setActiveTable(collection.table); resetEntryForm(); }}>{collection.label}</button>)}</div>
+      <section className="cms-editor glass-card"><div><p className="eyebrow">{editingId ? 'EDIT ENTRY' : 'ADD CONTENT'}</p><h2>{editingId ? `Edit ${activeCollection.label.toLowerCase()}` : `New ${activeCollection.label.toLowerCase()} entry`}</h2></div><form onSubmit={(event) => void saveEntry(event)}>{activeCollection.fields.map((field) => <label key={field.key}>{field.label}{field.type === 'textarea' ? <textarea required={field.key !== 'description'} value={formValues[field.key] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.key]: event.target.value }))} /> : <input type={field.type || 'text'} required={field.key !== 'description'} value={formValues[field.key] ?? ''} onChange={(event) => setFormValues((current) => ({ ...current, [field.key]: event.target.value }))} />}</label>)}<div className="cms-actions"><button className="btn primary">{editingId ? 'Save changes' : 'Add entry'}</button>{editingId && <button type="button" className="btn glass" onClick={resetEntryForm}>Cancel</button>}</div></form></section>
+      <div className="table-wrap glass-card cms-table"><table><thead><tr><th>Content</th><th>Visibility</th><th>Actions</th></tr></thead><tbody>{entries.map((entry) => <tr key={entry.id}><td>{String(entry.title || entry.name || entry.question || entry.label || 'Content')}<small>{String(entry.description || entry.answer || entry.quote || entry.promise || '')}</small></td><td>{entry.visible === false ? 'Hidden' : 'Published'}</td><td><button className="text-link" onClick={() => editEntry(entry)}>Edit</button><button className="text-link" onClick={() => void toggleVisibility(entry)}>{entry.visible === false ? 'Publish' : 'Hide'}</button><button className="text-link danger" onClick={() => void deleteEntry(Number(entry.id))}>Delete</button></td></tr>)}</tbody></table>{!entries.length && <p>No entries in this collection yet.</p>}</div>
+      <section className="enquiries-section"><div className="admin-top"><div><p className="eyebrow">INBOX</p><h2>Enquiries</h2></div></div>
       <div className="table-wrap glass-card">
         <table>
           <thead><tr><th>Name</th><th>Service</th><th>Contact</th><th>Status</th></tr></thead>
@@ -895,7 +1009,7 @@ function Admin() {
           </tbody>
         </table>
         {!contacts.length && <p>No enquiries yet.</p>}
-      </div>
+      </div></section>
     </main>
   );
 }
